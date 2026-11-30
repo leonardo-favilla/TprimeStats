@@ -25,6 +25,7 @@ def CollectHistos(inputEosFolder, outFolderPath, jsonInput, era, unblind=False, 
     outFolderPath   = outFolderPath.rstrip("/")
     lumi            = jsonInput["lumi_dict"][era]
     rebinning       = jsonInput.get("rebinning", [])  # new bin edges, empty = keep the input binning
+    rebinning_regions = jsonInput.get("rebinning_regions", {})  # per-region bin edges {region: edges}, replace "rebinning" for those regions
     outFilePath     = f"{outFolderPath}/histo{era}{f'_{suffix}' if suffix else ''}.root"
     var             = jsonInput["variable"]
     bins            = [(name, useRealData) for name, useRealData in jsonInput["categories"]]
@@ -54,8 +55,8 @@ def CollectHistos(inputEosFolder, outFolderPath, jsonInput, era, unblind=False, 
 
     os.makedirs(outFolderPath, exist_ok=True)
     output              = ROOT.TFile(outFilePath, "RECREATE")
-    doRebin             = len(rebinning) > 0
-    xbins               = array("d", rebinning)
+    def regionEdges(region):
+        return array("d", rebinning_regions.get(region, rebinning))   # empty = keep the input binning
     nominalHistos       = {}
     componentIntegrals  = {}
     summaryInfo         = {}
@@ -84,7 +85,8 @@ def CollectHistos(inputEosFolder, outFolderPath, jsonInput, era, unblind=False, 
                     tmp                         = tmp.Clone(f"{outputName}_source{i}")
                     tmp.SetDirectory(0)
                     tmp.Scale(lumi)
-                    if(doRebin):tmp                         = tmp.Rebin(len(xbins)-1, f"{outputName}_rebin{i}", xbins)
+                    xbins                       = regionEdges(region)
+                    if(len(xbins) > 0):tmp      = tmp.Rebin(len(xbins)-1, f"{outputName}_rebin{i}", xbins)
                     tmp.SetDirectory(0)
                     componentIntegrals[outputName].append((f, tmp.Integral()))
                     
@@ -116,7 +118,8 @@ def CollectHistos(inputEosFolder, outFolderPath, jsonInput, era, unblind=False, 
                     raise RuntimeError(f"Histogram {inputName} not found in {inputEosFolder}/{f}")
                 tmp = tmp.Clone(f"{outputName}_source{i}")
                 tmp.SetDirectory(0)
-                if(doRebin):tmp = tmp.Rebin(len(xbins)-1, f"{outputName}_rebin{i}", xbins)
+                xbins = regionEdges(region)
+                if(len(xbins) > 0):tmp = tmp.Rebin(len(xbins)-1, f"{outputName}_rebin{i}", xbins)
                 tmp.SetDirectory(0)
                 componentIntegrals[outputName].append((f, tmp.Integral()))
                 if h_out is None: h_out = tmp.Clone(outputName); h_out.SetDirectory(0)
