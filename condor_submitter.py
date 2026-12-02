@@ -20,7 +20,7 @@ parser.add_argument('--dryrun',             action='store_true',                
 parser.add_argument('--status',             type=str,   nargs='*',  default=None,           help='Print the status of these job folders (default: all in condor/)')
 parser.add_argument('--resubmit',           type=str,   nargs='*',  default=None,           help='Resubmit the failed jobs of these job folders (to be given explicitly), only the eras not DONE')
 # options passed to perform-statistical-analysis.py, only when given (otherwise its defaults are used)
-parser.add_argument('-m', '--mode',         type=str,               default=None,           help='perform-statistical-analysis.py: operation mode (default there: csmdlpbig)')
+parser.add_argument('-m', '--mode',         type=str,               default=None,           help='perform-statistical-analysis.py: operation mode (default there: csmdlpbig; f=prefit/postfit, w=website)')
 parser.add_argument('-s', '--suffix',       type=str,               default=None,           help='perform-statistical-analysis.py: suffix labelling the whole run')
 parser.add_argument('-u', '--unblind',      action='store_true',                            help='perform-statistical-analysis.py: use data instead of the background sum')
 parser.add_argument('-v', '--variant',      type=str,               default=None,           help='perform-statistical-analysis.py: suffix labelling the variant at datacard level')

@@ -53,7 +53,9 @@ Everything is driven by `settings.json`: input plots folder and output datacard 
 
 Binning of the fit variable: `rebinning` = bin edges for all the categories (empty = production binning); `rebinning_regions` = `{category: edges}`, optional, replaces `rebinning` for the listed categories (e.g. a coarser high-MT binning only in the Resolved SRs). The edges must be edges of the production histograms.
 
-`settings.json` is the reference configuration: change and commit it only for changes meant as the new default. For the day-to-day runs use a personal copy (git-ignored), `cp settings.json settings_<user>.json`, and pass it with `-j settings_<user>.json`; the snapshot of each run is saved anyway in its `dc-folder`.
+Website: `website` = `{"local", "www", "url"}`, the plots of a folder under `local` are copied to the same path under `www` (step `w`, `publishWebsite.py`) and seen at `url` + that path.
+
+`settings.json` is the reference configuration: change and commit it only for changes meant as the new default. For the day-to-day runs use a personal copy (git-ignored), `cp settings.json settings_<user>.json`, and pass it with `-j settings_<user>.json`; the snapshot of each run is saved anyway in its `dc-folder`. In the personal copy set your own paths in `dc-folder` and `website` (`local`, `www`, `url`: your EOS `stats` folder, your EOS `www` folder registered as a CERN website, and its URL), otherwise nothing is published (a folder outside `website.local` is refused).
 
 Luminosity:
 - integrated luminosity per era (`lumi_dict`): [PdmVRun3Analysis](https://twiki.cern.ch/twiki/bin/viewauth/CMS/PdmVRun3Analysis)
@@ -65,10 +67,10 @@ Luminosity:
 python3 perform-statistical-analysis.py -e 2023 -m csmdlp
 ```
 
-- `-m <letters>`: steps to run (c=collect, s=symmetrize JES/JER, m=fix zero-content bins, d=datacards, l=limits, p=Brazil plot, i=impacts, g=GoF, b=bias), default all (`csmdlpbig`). `s` and `m` add `symmetrized`/`zerosFixed` to the suffix, so keep them also when rerunning without collecting (e.g. `-m smdlp`)
+- `-m <letters>`: steps to run (c=collect, s=symmetrize JES/JER, m=fix zero-content bins, d=datacards, l=limits, p=Brazil plot, i=impacts, g=GoF, b=bias, f=prefit/postfit plots, w=website), default `csmdlpbig` (no `f`, `w`: add them when needed, e.g. `-m csmdlpigbfw --testMasses 1000,2000`). `s` and `m` add `symmetrized`/`zerosFixed` to the suffix, so keep them also when rerunning without collecting (e.g. `-m smdlp`)
 - `-s <suffix>`: label the whole run (e.g. `histo2023_<suffix>.root`, `TprimeToTZ_<mass>_<suffix>/`)
 - `-u`: unblind (use data instead of the background sum)
-- `--testMasses <masses>`: comma-separated masses in GeV (e.g. `1000`) for impacts, GoF and bias; default all masses
+- `--testMasses <masses>`: comma-separated masses in GeV (e.g. `1000`) for impacts, GoF, bias and prefit/postfit; default all masses
 - `-v <variant>`: extra label for a datacard-level variation (`TprimeToTZ_<mass>_<suffix>_<variant>/`)
 - `--dryrun`: only write `commands_<suffix>.sh`, without running it
 
@@ -77,6 +79,10 @@ The zero fix (`m`) sets the MC bins below 1e-8 (zero or negative, e.g. from nega
 A copy of the settings and the list of executed commands (`settings_<suffix>.json`, `commands_<suffix>.sh`) is saved in the `dc-folder`, together with the limits (`Limits_<era>_<suffix>.json`).
 
 The impacts (`i`) are done on the Asimov dataset twice, background only and with r = median expected limit of that mass (`-t -1 --expectSignal 0/<r exp.>`, read from the `out.log` of the limits), in `TprimeToTZ_<mass>_<suffix>/impacts_r0/` and `impacts_rexpected/`.
+
+The prefit/postfit plots (`f`, ~35 min per mass) come from a background-only `FitDiagnostics` fit (`--robustHesse 1`, otherwise combine often drops the uncertainties of the postfit shapes), in `TprimeToTZ_<mass>_<suffix>/prepostfit/prefit/` and `postfit/`: one png+pdf per bin of the datacard (stack of the backgrounds, background uncertainty, data or pseudo-data, prefit signal, Data/MC ratio).
+
+The website step (`w`) runs last and copies all the png/pdf of the `dc-folder` (all subfolders) to the website, same paths (see `website` in [Configuration](#configuration)); a pdf without png (impacts) gets one png per page.
 
 If a step fails (e.g. the impacts), the next steps are still run, but the script exits with an error at the end.
 
@@ -123,6 +129,10 @@ python3 CompareLimits.py -i <dc-folder A>/Limits_2024_<suffix>.json <dc-folder B
 python3 doImpacts.py -e 2023 -m 1000 --outdir impacts_rexpected --expectSignal expected   # impacts on Asimov (-t -1), --expectSignal 0, 1, ... or expected (median expected limit)
 python3 doGoodnessOfFit.py -e 2023 -m 1000 -t 500               # goodness of fit (+ plot); --postfitToys on real data (toys generated after a fit to the data)
 python3 doBiasTest.py -e 2023 -m 1000 -t 500                    # bias test (--robustFit 1), injected r x toy chunks in parallel (--jobs 8, --split 5)
+python3 doPrePostFit.py -e 2024 -m 1000                          # prefit/postfit plots: b-only FitDiagnostics in TprimeToTZ_1000/prepostfit/ + plotPrePostFit.py; -u on real data
+python3 publishWebsite.py -i <folder> -j settings.json           # png/pdf of <folder> (any folder under website.local: a production, one mass, the CompareLimits plots) on the website
 ```
+
+To redo only the prefit/postfit plots: `python3 plotPrePostFit.py -i <dc-folder>/TprimeToTZ_1000/prepostfit/fitDiagnostics_prepostfit.root -d <dc-folder>/TprimeToTZ_1000/TprimeToTZ_1000.txt -e 2024 -j settings.json` (`--fit s` for the s+b postfit, if the fit was run without `--skipSBFit`; legend "Data" with `-u` or for the categories with the real-data flag, "Pseudo-data" otherwise).
 
 To redo only the GoF plot: `python3 plotGoodnessOfFit.py -i <dc-folder>/TprimeToTZ_1000/gof/gof.json -e 2023 -m 1000`.

@@ -9,6 +9,11 @@
         "2023postBPix": "",
         "2024": "/eos/user/l/lfavilla/RDF_DManalysis/results/2024/run2024_ExtraTightTop_MET_10EventTopCategories_NoTrotaSF/noTrotaSF/plots/"
     },
+    "website": {
+        "local": "/eos/user/l/lfavilla/RDF_DManalysis/stats/",
+        "www": "/eos/user/l/lfavilla/www/RDF_DManalysis/stats/",
+        "url": "https://lfavilla.web.cern.ch/RDF_DManalysis/stats/"
+    },
     "dc-folder": {
         "2022": "/eos/user/l/lfavilla/RDF_DManalysis/stats/2022/",
         "2022EE": "",
