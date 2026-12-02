@@ -129,7 +129,7 @@ python3 CompareLimits.py -i <dc-folder A>/Limits_2024_<suffix>.json <dc-folder B
 python3 doImpacts.py -e 2023 -m 1000 --outdir impacts_rexpected --expectSignal expected   # impacts on Asimov (-t -1), --expectSignal 0, 1, ... or expected (median expected limit)
 python3 doGoodnessOfFit.py -e 2023 -m 1000 -t 500               # goodness of fit (+ plot); --postfitToys on real data (toys generated after a fit to the data)
 python3 doBiasTest.py -e 2023 -m 1000 -t 500                    # bias test (--robustFit 1), injected r x toy chunks in parallel (--jobs 8, --split 5)
-python3 doPrePostFit.py -e 2024 -m 1000                          # prefit/postfit plots: b-only FitDiagnostics in TprimeToTZ_1000/prepostfit/ + plotPrePostFit.py; -u on real data
+python3 doPrePostFit.py -e 2024 -m 1000                          # prefit/postfit plots: b-only FitDiagnostics in TprimeToTZ_1000/prepostfit/ + plotPrePostFit.py; -u on real data; band from -t 200 samplings split in --jobs 8 fits in parallel (8 CPUs), merged
 python3 publishWebsite.py -i <folder> -j settings.json           # png/pdf of <folder> (any folder under website.local: a production, one mass, the CompareLimits plots) on the website
 ```
 
