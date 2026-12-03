@@ -26,10 +26,11 @@ parser.add_argument('-u', '--unblind',      action='store_true',                
 parser.add_argument('-v', '--variant',      type=str,               default=None,           help='perform-statistical-analysis.py: suffix labelling the variant at datacard level')
 parser.add_argument('--testMasses',         type=str,               default=None,           help='perform-statistical-analysis.py: comma-separated masses for impacts/gof/bias')
 parser.add_argument('--verbose',            type=int,               default=None,           help='perform-statistical-analysis.py: verbosity level')
+parser.add_argument('--prepostfitToys',     type=int,               default=None,           help='perform-statistical-analysis.py: samplings for the prefit/postfit band (step f)')
 args = parser.parse_args()
 
 pas_options = []
-for flag, value in [("-m", args.mode), ("-s", args.suffix), ("-v", args.variant), ("--testMasses", args.testMasses), ("--verbose", args.verbose)]:
+for flag, value in [("-m", args.mode), ("-s", args.suffix), ("-v", args.variant), ("--testMasses", args.testMasses), ("--verbose", args.verbose), ("--prepostfitToys", args.prepostfitToys)]:
     if value is not None: pas_options += [flag, str(value)]
 if args.unblind: pas_options.append("-u")
 

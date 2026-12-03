@@ -16,6 +16,7 @@ parser.add_argument('--dryrun',       action="store_true", default=False,       
 parser.add_argument('--verbose',       type=int,               default=0,                 help='Verbosity level')
 parser.add_argument('-v', '--variant',       type=str,               default='',                 help='Suffix labelling the variant at datacard level)')
 parser.add_argument('--testMasses',       type=str,               default='',                 help='Comma-separated masses in GeV for impacts/gof/bias/prefit-postfit (e.g. 1000), default all')
+parser.add_argument('--prepostfitToys',   type=int,               default=200,                help='Samplings of the nuisances for the prefit/postfit band (step f)')
 args = parser.parse_args()
 
 
@@ -36,6 +37,8 @@ with open(args.jsonInput) as file:
     jsoninput   = json.load(file)
 
 output_dir      = jsoninput["dc-folder"][era].rstrip("/")
+# fits on real data (in all categories with -u, or in the categories with the real-data flag): impacts on data_obs and GoF with postfit toys
+realData        = args.unblind or any(flag for _, flag in jsoninput["categories"])
 massPoints      = [ unpackLabel(signal,verbose)[0] for signal in jsoninput["processes"]["signals"]]
 
 
@@ -90,15 +93,19 @@ for signal in jsoninput["processes"]["signals"]:
     signalpath=output_dir+"/"+signal+"_"+suffix_dc+"/"
     impactOptions = "--robustFit 1 --cminDefaultMinimizerStrategy=1 --setParameterRanges r=-100,100" # -t -1 --autoBoundsPOIs r --autoRange 1 --cminDefaultMinimizerStrategy=1
     if("i" in args.mode):
-        # impacts on the Asimov dataset, background only (r=0) and with r = median expected limit of the mass, each in its own folder
-        for r in ["0", "expected"]:
-            write_run(f"python3 doImpacts.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} {suffix_opt} --outdir impacts_r{r} --expectSignal {r} --FitOption '{impactOptions}'",doRun=False)
+        if realData:
+            # impacts on data_obs (no Asimov)
+            write_run(f"python3 doImpacts.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} {suffix_opt} --outdir impacts_data --FitOption '{impactOptions}'",doRun=False)
+        else:
+            # impacts on the Asimov dataset, background only (r=0) and with r = median expected limit of the mass, each in its own folder
+            for r in ["0", "expected"]:
+                write_run(f"python3 doImpacts.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} {suffix_opt} --outdir impacts_r{r} --expectSignal {r} --FitOption '{impactOptions}'",doRun=False)
     if("g" in args.mode):
-        write_run(f"python3 doGoodnessOfFit.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} -t 500 -s 123456 {suffix_opt}",doRun=False)
+        write_run(f"python3 doGoodnessOfFit.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} -t 500 -s 123456 {suffix_opt} {'--postfitToys' if realData else ''}",doRun=False)
     if("b" in args.mode):
         write_run(f"python3 doBiasTest.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} -t 500 {suffix_opt}",doRun=False)
     if("f" in args.mode):
-        write_run(f"python3 doPrePostFit.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} {suffix_opt} {'-u' if args.unblind else ''}",doRun=False)
+        write_run(f"python3 doPrePostFit.py -e {era} -m {mass} --signal {signal} --sigpath {signalpath} -j {settings_file} {suffix_opt} -t {args.prepostfitToys} {'-u' if args.unblind else ''}",doRun=False)
 
 # last step: the plots of all the steps above on the website (also after a failed step, with what exists)
 if ("w" in args.mode):

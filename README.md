@@ -71,6 +71,7 @@ python3 perform-statistical-analysis.py -e 2023 -m csmdlp
 - `-s <suffix>`: label the whole run (e.g. `histo2023_<suffix>.root`, `TprimeToTZ_<mass>_<suffix>/`)
 - `-u`: unblind (use data instead of the background sum)
 - `--testMasses <masses>`: comma-separated masses in GeV (e.g. `1000`) for impacts, GoF, bias and prefit/postfit; default all masses
+- `--prepostfitToys <n>`: samplings for the band of the prefit/postfit plots (`f`), default 200 (e.g. 20 for quick tests)
 - `-v <variant>`: extra label for a datacard-level variation (`TprimeToTZ_<mass>_<suffix>_<variant>/`)
 - `--dryrun`: only write `commands_<suffix>.sh`, without running it
 
@@ -78,7 +79,7 @@ The zero fix (`m`) sets the MC bins below 1e-8 (zero or negative, e.g. from nega
 
 A copy of the settings and the list of executed commands (`settings_<suffix>.json`, `commands_<suffix>.sh`) is saved in the `dc-folder`, together with the limits (`Limits_<era>_<suffix>.json`).
 
-The impacts (`i`) are done on the Asimov dataset twice, background only and with r = median expected limit of that mass (`-t -1 --expectSignal 0/<r exp.>`, read from the `out.log` of the limits), in `TprimeToTZ_<mass>_<suffix>/impacts_r0/` and `impacts_rexpected/`.
+The impacts (`i`) are done on the Asimov dataset twice, background only and with r = median expected limit of that mass (`-t -1 --expectSignal 0/<r exp.>`, read from the `out.log` of the limits), in `TprimeToTZ_<mass>_<suffix>/impacts_r0/` and `impacts_rexpected/`. With `-u`, or when a category has the real-data flag, the impacts are done once on `data_obs` (`impacts_data/`) and the GoF uses toys generated after the fit to the data (`--postfitToys`).
 
 The prefit/postfit plots (`f`, ~35 min per mass) come from a background-only `FitDiagnostics` fit (`--robustHesse 1`, otherwise combine often drops the uncertainties of the postfit shapes), in `TprimeToTZ_<mass>_<suffix>/prepostfit/prefit/` and `postfit/`: one png+pdf per bin of the datacard (stack of the backgrounds, background uncertainty, data or pseudo-data, prefit signal, Data/MC ratio).
 
