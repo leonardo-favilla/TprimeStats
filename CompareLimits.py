@@ -17,6 +17,8 @@ parser.add_argument('-o', '--output',       type=str,               default='Com
 parser.add_argument('--ymin',               type=float,             default=1e-3,           help='Minimum of the y axis [pb]')
 parser.add_argument('--ymax',               type=float,             default=None,           help='Maximum of the y axis [pb] (default: 50 x the largest value)')
 parser.add_argument('--rectangular',        action='store_true',                            help='Rectangular canvas instead of the square one')
+parser.add_argument('--ratio',              action='store_true',                            help='Lower pad with the ratio of each input to the first one (same masses only)')
+parser.add_argument('--ratioTitle',         type=str,               default='Ratio to ref.',help='y title of the ratio pad (the first input is the reference, "(ref.)" added to its label)')
 opt = parser.parse_args()
 
 if opt.labels and len(opt.labels) != len(opt.inputs):
@@ -28,10 +30,12 @@ def eraFromName(path):
 
 eras        = [eraFromName(f) for f in opt.inputs]
 labels      = opt.labels or [os.path.basename(os.path.dirname(os.path.abspath(f))) + (f" ({era})" if len(set(eras)) > 1 else "") for f, era in zip(opt.inputs, eras)]
+if opt.ratio:
+    labels[0] += " (ref.)"
 colors      = [CMS.p10.kBlue, CMS.p10.kYellow, CMS.p10.kViolet, CMS.p10.kGreen, CMS.p10.kOrange, CMS.p10.kCyan, CMS.p10.kBrown, CMS.p10.kGray, CMS.p10.kAsh]
 
 # expected limit in pb = median r x theory cross section of each mass
-graphs, all_y = [], []
+graphs, all_y, points = [], [], []
 for f, era in zip(opt.inputs, eras):
     with open(f) as file:
         limits = json.load(file)
@@ -43,6 +47,7 @@ for f, era in zip(opt.inputs, eras):
         xsec.append(sigma)
         y.append(values[2] * sigma)
     graphs.append(ROOT.TGraph(len(masses), array('d', masses), array('d', y)))
+    points.append(dict(zip(masses, y)))
     all_y += y
     print(f"{f}: era {era}, " + ", ".join(f"{m:.1f} TeV {v:.3g} pb" for m, v in zip(masses, y)))
     if len(graphs) == 1:
@@ -67,10 +72,35 @@ CMS.SetLumi(lumi, run="Run 3", round_lumi=3)
 CMS.SetEnergy(13.6)
 CMS.ResetAdditionalInfo()
 y_str = "#sigma(pp#rightarrowTbq) #times BR(T#rightarrowtZ) [pb]"
-canv = CMS.cmsCanvas("comparelimits", x_min-0.05, x_max+0.05, opt.ymin, opt.ymax or max(all_y)*50, "T' mass [TeV]", y_str, square=not opt.rectangular, extraSpace=0.05, iPos=iPos)
-canv.SetLogy()
-if opt.rectangular:
-    CMS.GetCmsCanvasHist(canv).GetYaxis().SetTitleOffset(1.15)   # the y title overlaps the 10^n labels otherwise
+if opt.ratio:
+    # ratio of each input to the first one, at the masses they have in common
+    ratios = []
+    for pts in points[1:]:
+        common = sorted(set(pts) & set(points[0]))
+        ratios.append(ROOT.TGraph(len(common), array('d', common), array('d', [pts[m] / points[0][m] for m in common])))
+    dev  = max([abs(ratios[i].GetPointY(k) - 1) for i in range(len(ratios)) for k in range(ratios[i].GetN())] + [0.01])
+    rmax = 1.5 * dev
+    canv = CMS.cmsDiCanvas("comparelimits", x_min-0.05, x_max+0.05, opt.ymin, opt.ymax or max(all_y)*50, 1 - rmax, 1 + rmax,
+                           "T' mass [TeV]", y_str, opt.ratioTitle, square=not opt.rectangular, extraSpace=0.05, iPos=iPos)
+    canv.cd(1).SetLogy()
+    # cmsDiCanvas scales the lower-pad text with the pad height: the ratio y labels end up on top of the y title and the
+    # lowest label of the upper pad (10^-3) is cut by the lower pad -> smaller labels/titles, fewer divisions, lowest upper label hidden
+    frame = lambda pad: [o for o in pad.GetListOfPrimitives() if o.InheritsFrom("TH1")][0]
+    hup, hdw = frame(canv.cd(1)), frame(canv.cd(2))
+    hup.GetYaxis().SetLabelSize(hup.GetYaxis().GetLabelSize() * 0.85)
+    hup.GetYaxis().ChangeLabel(1, -1, 0)
+    hdw.GetYaxis().SetLabelSize(hdw.GetYaxis().GetLabelSize() * 0.65)
+    hdw.GetYaxis().SetTitleSize(hdw.GetYaxis().GetTitleSize() * 0.75)
+    hdw.GetYaxis().SetTitleOffset(hdw.GetYaxis().GetTitleOffset() * 1.25)
+    hdw.GetYaxis().SetNdivisions(504)
+    hdw.GetXaxis().SetLabelSize(hdw.GetXaxis().GetLabelSize() * 0.8)
+    hdw.GetXaxis().SetTitleSize(hdw.GetXaxis().GetTitleSize() * 0.85)
+    canv.cd(1)
+else:
+    canv = CMS.cmsCanvas("comparelimits", x_min-0.05, x_max+0.05, opt.ymin, opt.ymax or max(all_y)*50, "T' mass [TeV]", y_str, square=not opt.rectangular, extraSpace=0.05, iPos=iPos)
+    canv.SetLogy()
+    if opt.rectangular:
+        CMS.GetCmsCanvasHist(canv).GetYaxis().SetTitleOffset(1.15)   # the y title overlaps the 10^n labels otherwise
 
 leg = CMS.cmsLeg(0.50, 0.89 - 0.037*(len(graphs)+4), 0.93, 0.89, textSize=0.028)
 leg.SetHeader("95% CL expected limits")
@@ -85,6 +115,17 @@ thw5 = ROOT.TGraph(len(theory_width5["mass"]), array('d', theory_width5["mass"])
 CMS.cmsDraw(thw5, "L", lcolor=ROOT.kBlue+2, lwidth=2)
 leg.AddEntry(thw5, "#sigma(NLO), Singlet T, #Gamma/m_{T}=0.05", "L")
 
-CMS.CMS_lumi(canv, iPos)
+if opt.ratio:
+    canv.cd(2)
+    one = ROOT.TLine(x_min-0.05, 1, x_max+0.05, 1)
+    one.SetLineStyle(ROOT.kDashed)
+    one.Draw()
+    # the reference too (flat at 1, its colour), to show which curve the others are divided by
+    ref = ROOT.TGraph(len(points[0]), array('d', sorted(points[0])), array('d', [1.0] * len(points[0])))
+    for g, color in zip([ref] + ratios, colors):
+        CMS.cmsDraw(g, "LP", marker=20, msize=0.8, mcolor=color, lcolor=color, lwidth=2)
+    canv.cd(1)
+else:
+    CMS.CMS_lumi(canv, iPos)   # cmsDiCanvas draws it in the upper pad
 CMS.SaveCanvas(canv, f"{opt.output}.png", False)
 CMS.SaveCanvas(canv, f"{opt.output}.pdf")
