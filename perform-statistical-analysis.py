@@ -72,7 +72,9 @@ for sub_era in era.split("+"):
         write_run(f"python3 CollectHistos.py -e {sub_era} -j {settings_file} --addSyst {f'--suffix {histo_suffix}' if histo_suffix else ''} {unblind}",doRun=False)
 
     if ("s" in args.mode):
-        write_run(f"python3 symmetrizeHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{histo_suffix}' if histo_suffix else ''}.root -s jesTotal,jer",doRun=False)
+        # JES/JER/unclustered-energy systematics of the settings (jesTotal,jer; or the split sources jer0-5, jesRegrouped_*, unclustEn)
+        sym_systs = ",".join(s["name"] for s in jsoninput["systematics"].values() if s.get("name","").startswith(("jes","jer","unclustEn")))
+        write_run(f"python3 symmetrizeHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{histo_suffix}' if histo_suffix else ''}.root -s {sym_systs}",doRun=False)
 
     if ("m" in args.mode):
         write_run(f"python3 makePositiveHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{sym_suffix}' if sym_suffix else ''}.root",doRun=False)
@@ -91,7 +93,9 @@ for signal in jsoninput["processes"]["signals"]:
     mass=str(int(1000*unpackLabel(signal,verbose)[0]))
     if args.testMasses and mass not in args.testMasses.split(","): continue
     signalpath=output_dir+"/"+signal+"_"+suffix_dc+"/"
-    impactOptions = "--robustFit 1 --cminDefaultMinimizerStrategy=1 --setParameterRanges r=-100,100" # -t -1 --autoBoundsPOIs r --autoRange 1 --cminDefaultMinimizerStrategy=1
+    # Minuit fallback (Simplex, then Migrad with tolerance 1), only for the fits that fail: otherwise a failed conditional fit
+    # at a crossing (status -1) makes combineTool drop the parameter from impact.json
+    impactOptions = "--robustFit 1 --cminDefaultMinimizerStrategy=1 --setParameterRanges r=-100,100 --cminFallbackAlgo Minuit2,Simplex,0:0.1 --cminFallbackAlgo Minuit2,Migrad,0:1" # -t -1 --autoBoundsPOIs r --autoRange 1 --cminDefaultMinimizerStrategy=1
     if("i" in args.mode):
         if realData:
             # impacts on data_obs (no Asimov)
