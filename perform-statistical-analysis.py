@@ -11,7 +11,7 @@ parser.add_argument('-j', '--jsonInput',    type=str,               default='set
 #parser.add_argument('-p', '--positive',     action="store_true",                                help='Fix zero bin contents in histograms')
 parser.add_argument("-u", "--unblind",      action="store_true",                                help="Use data instead of the background sum")
 parser.add_argument('-s', '--suffix',       type=str,               default='',                 help='Suffix labelling the whole run (e.g. histo2023_<suffix>.root)')
-parser.add_argument('-m', '--mode',       type=str,               default='csmdlpbig',                 help='Operation mode - each letter activates one part: c=collect histos; s=symmetrize jesTotal/jer; m=make positive /fix histograms, d=datacard creation, l=limit evaluation, p=plot limit (brazil plot), i=impacts, g=gof, b=bias, f=prefit/postfit plots (not in the default), w=copy the plots of the dc-folder to the website (not in the default)')
+parser.add_argument('-m', '--mode',       type=str,               default='csmdlpbig',                 help='Operation mode - each letter activates one part: c=collect histos; s=symmetrize jesTotal/jer; m=make positive /fix histograms, d=datacard creation, l=limit evaluation, p=plot limit (brazil plot), i=impacts, g=gof, b=bias, f=prefit/postfit plots (not in the default), y=nominal/Up/Down plots of the systematics from the final histo<era>.root, in systematics-plots/ (not in the default), w=copy the plots of the dc-folder to the website (not in the default)')
 parser.add_argument('--dryrun',       action="store_true", default=False,                 help='just get run the commands file without executing them')
 parser.add_argument('--verbose',       type=int,               default=0,                 help='Verbosity level')
 parser.add_argument('-v', '--variant',       type=str,               default='',                 help='Suffix labelling the variant at datacard level)')
@@ -20,7 +20,7 @@ parser.add_argument('--prepostfitToys',   type=int,               default=200,  
 args = parser.parse_args()
 
 
-#--mode: c-collect s-symmetrize jesTotal/jer m-makepositive (zero fix) d-createdatacard l-limits p-plotbrazil i-impacts g-gof b-bias f-prefit/postfit w-website ; default: csmdlpbig
+#--mode: c-collect s-symmetrize jesTotal/jer m-makepositive (zero fix) y-systematics plots d-createdatacard l-limits p-plotbrazil i-impacts g-gof b-bias f-prefit/postfit w-website ; default: csmdlpbig
 
 era             = args.era
 unblind         = "--unblind" if args.unblind else ""
@@ -79,6 +79,10 @@ for sub_era in era.split("+"):
     if ("m" in args.mode):
         write_run(f"python3 makePositiveHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{sym_suffix}' if sym_suffix else ''}.root -j {settings_file} {unblind}",doRun=False)
 
+    if ("y" in args.mode):
+        # nominal/Up/Down of every systematic, from the histo file used by the datacards, in <sub_era_dir>/systematics-plots/
+        write_run(f"python3 plotSystematics.py -i {sub_era_dir}/histo{sub_era}{f'_{suffix}' if suffix else ''}.root -e {sub_era} -j {settings_file}",doRun=False)
+
 if ("d" in args.mode):
     write_run(f"python3 CreateDatacards.py -e {era} -j {settings_file} --addSyst --addMCStat {suffix_opt} {variant_opt} {unblind}",doRun=False)
 
@@ -114,6 +118,11 @@ for signal in jsoninput["processes"]["signals"]:
 # last step: the plots of all the steps above on the website (also after a failed step, with what exists)
 if ("w" in args.mode):
     write_run(f"python3 publishWebsite.py -i {output_dir} -j {settings_file}",doRun=False)
+    # combined eras: the systematics plots are in the dc-folder of each era, outside output_dir
+    for sub_era in era.split("+"):
+        sub_era_dir = jsoninput["dc-folder"][sub_era].rstrip("/")
+        if "y" in args.mode and sub_era_dir != output_dir:
+            write_run(f"python3 publishWebsite.py -i {sub_era_dir}/systematics-plots -j {settings_file}",doRun=False)
 
 
 #The best way is to first write, then run, otherwise when it fails it does not write and one cannot run the failed command for debugging

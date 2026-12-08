@@ -67,7 +67,7 @@ Luminosity:
 python3 perform-statistical-analysis.py -e 2023 -m csmdlp
 ```
 
-- `-m <letters>`: steps to run (c=collect, s=symmetrize JES/JER, m=fix zero-content bins, d=datacards, l=limits, p=Brazil plot, i=impacts, g=GoF, b=bias, f=prefit/postfit plots, w=website), default `csmdlpbig` (no `f`, `w`: add them when needed, e.g. `-m csmdlpigbfw --testMasses 1000,2000`). `s` and `m` add `symmetrized`/`zerosFixed` to the suffix, so keep them also when rerunning without collecting (e.g. `-m smdlp`)
+- `-m <letters>`: steps to run (c=collect, s=symmetrize JES/JER, m=fix zero-content bins, d=datacards, l=limits, p=Brazil plot, i=impacts, g=GoF, b=bias, f=prefit/postfit plots, y=systematics plots, w=website), default `csmdlpbig` (no `f`, `y`, `w`: add them when needed, e.g. `-m csmdlpigbfyw --testMasses 1000,2000`). `s` and `m` add `symmetrized`/`zerosFixed` to the suffix, so keep them also when rerunning without collecting (e.g. `-m smdlp`)
 - `-s <suffix>`: label the whole run (e.g. `histo2023_<suffix>.root`, `TprimeToTZ_<mass>_<suffix>/`)
 - `-u`: unblind (use data instead of the background sum)
 - `--testMasses <masses>`: comma-separated masses in GeV (e.g. `1000`) for impacts, GoF, bias and prefit/postfit; default all masses
@@ -83,7 +83,9 @@ The impacts (`i`) are done on the Asimov dataset twice, background only and with
 
 The prefit/postfit plots (`f`, ~35 min per mass) come from a background-only `FitDiagnostics` fit (`--robustHesse 1`, otherwise combine often drops the uncertainties of the postfit shapes), in `TprimeToTZ_<mass>_<suffix>/prepostfit/prefit/` and `postfit/`: one png+pdf per bin of the datacard (stack of the backgrounds, background uncertainty, data or pseudo-data, prefit signal, Data/MC ratio).
 
-The website step (`w`) runs last and copies all the png/pdf of the `dc-folder` (all subfolders) to the website, same paths (see `website` in [Configuration](#configuration)); a pdf without png (impacts) gets one png per page.
+The systematics plots (`y`, `plotSystematics.py`) are made from the histo file used by the datacards (`histo<era>_<suffix>.root`, after `s` and `m`), in `<dc-folder>/systematics-plots/<syst>/<process>_<region>.png` and `.pdf`: nominal (black), Up (blue) and Down (red) of every shape systematic, for every MC process (backgrounds and signals) that has it and every region, with the Up/Nom and Down/Nom ratio. Everything (regions, processes, systematics) is read from the file. Several histo files in the same folder write to the same `systematics-plots/`: the last run wins.
+
+The website step (`w`) runs last and copies all the png/pdf of the `dc-folder` (all subfolders) to the website, same paths (see `website` in [Configuration](#configuration)); a pdf without png (impacts) gets one png per page. For combined eras it also publishes the `systematics-plots/` of each era (in that era's `dc-folder`) when `y` is in the mode.
 
 If a step fails (e.g. the impacts), the next steps are still run, but the script exits with an error at the end.
 
@@ -131,7 +133,8 @@ python3 doImpacts.py -e 2023 -m 1000 --outdir impacts_rexpected --expectSignal e
 python3 doGoodnessOfFit.py -e 2023 -m 1000 -t 500               # goodness of fit (+ plot); --postfitToys on real data (toys generated after a fit to the data)
 python3 doBiasTest.py -e 2023 -m 1000 -t 500                    # bias test (--robustFit 1), injected r x toy chunks in parallel (--jobs 8, --split 5)
 python3 doPrePostFit.py -e 2024 -m 1000                          # prefit/postfit plots: b-only FitDiagnostics in TprimeToTZ_1000/prepostfit/ + plotPrePostFit.py; -u on real data; band from -t 200 samplings split in --jobs 8 fits in parallel (8 CPUs), merged
-python3 publishWebsite.py -i <folder> -j settings.json           # png/pdf of <folder> (any folder under website.local: a production, one mass, the CompareLimits plots) on the website
+python3 plotSystematics.py -i <dc-folder>/histo2024_symmetrized_zerosFixed.root   # nominal/Up/Down of every systematic, process and region -> <dc-folder>/systematics-plots/<syst>/<process>_<region>.png/.pdf; era from the file name (or -e), lumi from -j (default the settings.json of the repo); --processes TT,QCD and --systs jesTotal,jer to plot only some
+python3 publishWebsite.py -i <folder> -j settings.json           # png/pdf of <folder> (any folder under website.local: a production, one mass, the CompareLimits plots, <dc-folder>/systematics-plots) on the website
 ```
 
 To redo only the prefit/postfit plots: `python3 plotPrePostFit.py -i <dc-folder>/TprimeToTZ_1000/prepostfit/fitDiagnostics_prepostfit.root -d <dc-folder>/TprimeToTZ_1000/TprimeToTZ_1000.txt -e 2024 -j settings.json` (`--fit s` for the s+b postfit, if the fit was run without `--skipSBFit`; legend "Data" with `-u` or for the categories with the real-data flag, "Pseudo-data" otherwise).
