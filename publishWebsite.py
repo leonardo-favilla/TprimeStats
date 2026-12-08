@@ -31,7 +31,10 @@ def is_new(src, dst):
     return not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
 
 
-copied, converted = 0, 0
+# pdftoppm (poppler-utils) is on lxplus but not on the condor nodes: there the pdf are copied without png, made at the next
+# publication from lxplus (name-1.png missing -> converted), instead of stopping the copy of all the other plots
+pdftoppm    = shutil.which("pdftoppm")
+copied, converted, not_converted = 0, 0, []
 for folder, _, files in os.walk(input_dir):
     web_folder  = www_dir + folder[len(input_dir):]
     plots       = [f for f in files if f.endswith((".png", ".pdf"))]
@@ -48,8 +51,15 @@ for folder, _, files in os.walk(input_dir):
         if f.endswith(".pdf") and f"{name}.png" not in files:
             # one png per page, name-1.png, name-2.png, ... (pdftoppm numbering): remade when the pdf is newer than name-1.png
             if is_new(src, f"{web_folder}/{name}-1.png"):
+                if not pdftoppm:
+                    not_converted.append(src)
+                    continue
                 subprocess.run(["pdftoppm", "-png", "-r", "150", "-cropbox", src, f"{web_folder}/{name}"], check=True)
                 converted += 1
 
 print(f"Copied {copied} plots, made png of {converted} pdf, in {www_dir}")
+if not_converted:
+    print(f"WARNING: pdftoppm not found (e.g. on a condor node), no png made for {len(not_converted)} pdf: run publishWebsite.py again from lxplus to make them")
+    for src in not_converted:
+        print(f"  {src}")
 print(f"Website: {website['url'].rstrip('/')}{input_dir[len(local_root):]}/")
