@@ -75,7 +75,7 @@ python3 perform-statistical-analysis.py -e 2023 -m csmdlp
 - `-v <variant>`: extra label for a datacard-level variation (`TprimeToTZ_<mass>_<suffix>_<variant>/`)
 - `--dryrun`: only write `commands_<suffix>.sh`, without running it
 
-The zero fix (`m`) sets the MC bins below 1e-8 (zero or negative, e.g. from negative weights) to 1e-6. `data_obs` is never changed, except for the negative bins of the blinded pseudo-data (sum of backgrounds), which are set to 0.
+The zero fix (`m`) sets the MC bins below 1e-8 (zero or negative, e.g. from negative weights) to 1e-6. Real data are never changed; in the blinded categories (without the real-data flag and without `-u`) the pseudo-data are rebuilt as the sum of the fixed backgrounds, so that they are exactly the background model of the datacards (the pseudo-data of `CollectHistos.py` are the sum of the raw backgrounds, lower than the model in the bins where a background is negative, so Data/MC was not 1 in those bins of the prefit plots).
 
 A copy of the settings and the list of executed commands (`settings_<suffix>.json`, `commands_<suffix>.sh`) is saved in the `dc-folder`, together with the limits (`Limits_<era>_<suffix>.json`).
 
@@ -121,7 +121,7 @@ python3 condor_submitter.py --resubmit condor/<launchtime>_*   # failed/removed 
 ```bash
 python3 CollectHistos.py -e 2023 --addSyst                      # collect histograms -> histo2023.root
 python3 symmetrizeHistos.py -i <dc-folder>/histo2023.root -s jesTotal,jer   # symmetrize JES/JER
-python3 makePositiveHistos.py -i <dc-folder>/histo2023_symmetrized.root     # fix zero-content bins
+python3 makePositiveHistos.py -i <dc-folder>/histo2023_symmetrized.root -j settings.json   # fix zero-content bins, pseudo-data = sum of the fixed backgrounds (-u: real data everywhere)
 python3 CreateDatacards.py -e 2023 --addSyst --addMCStat        # write datacards
 python3 RunLimits.py -e 2023                                    # limits, 8 masses in parallel (--jobs) -> Limits_2023.json
 python3 BrazilPlot.py -e 2023                                   # limits (Brazil plot)

@@ -77,7 +77,7 @@ for sub_era in era.split("+"):
         write_run(f"python3 symmetrizeHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{histo_suffix}' if histo_suffix else ''}.root -s {sym_systs}",doRun=False)
 
     if ("m" in args.mode):
-        write_run(f"python3 makePositiveHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{sym_suffix}' if sym_suffix else ''}.root",doRun=False)
+        write_run(f"python3 makePositiveHistos.py -i {sub_era_dir}/histo{sub_era}{f'_{sym_suffix}' if sym_suffix else ''}.root -j {settings_file} {unblind}",doRun=False)
 
 if ("d" in args.mode):
     write_run(f"python3 CreateDatacards.py -e {era} -j {settings_file} --addSyst --addMCStat {suffix_opt} {variant_opt} {unblind}",doRun=False)
